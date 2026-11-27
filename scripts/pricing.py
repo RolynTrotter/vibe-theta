@@ -34,6 +34,31 @@ HOLIDAYS = {
     date(2027, 11, 25), date(2027, 12, 24),
 }
 OPEN, CLOSE = time(9, 30), time(16, 0)
+EARLY_CLOSE = time(13, 0)
+
+
+def _thanksgiving(y: int) -> date:
+    d = date(y, 11, 1)
+    d += timedelta(days=(3 - d.weekday()) % 7 + 21)
+    return d
+
+
+def is_early_close(d: date) -> bool:
+    """NYSE 1:00 PM ET sessions: the day after Thanksgiving, Dec 24 and the day
+    before Independence Day (each only when it is itself a trading day)."""
+    if not is_trading_day(d):
+        return False
+    if d == _thanksgiving(d.year) + timedelta(days=1):
+        return True
+    if d == date(d.year, 12, 24):
+        return True
+    if d == date(d.year, 7, 3) and date(d.year, 7, 4).weekday() < 5:
+        return True
+    return False
+
+
+def close_time(d: date) -> time:
+    return EARLY_CLOSE if is_early_close(d) else CLOSE
 SESSION_SHARE = 0.75      # share of a day's variance that happens 9:30-16:00
 OVERNIGHT_SHARE = 0.25    # share that shows up as the overnight gap
 EXTRA_NIGHT_SHARE = 0.05  # each extra closed calendar day (weekends, holidays)
@@ -51,7 +76,7 @@ def next_trading_day(d: date) -> date:
 
 
 def expiry_dt(d: date) -> datetime:
-    return datetime.combine(d, CLOSE, tzinfo=ET)
+    return datetime.combine(d, close_time(d), tzinfo=ET)
 
 
 def years_to(expiry: datetime, now: datetime) -> float:
@@ -68,7 +93,7 @@ def variance_days(now: datetime, expiry: datetime) -> float:
     while d <= expiry.date():
         if is_trading_day(d):
             start = max(cur, datetime.combine(d, OPEN, tzinfo=ET))
-            end = min(expiry, datetime.combine(d, CLOSE, tzinfo=ET))
+            end = min(expiry, datetime.combine(d, close_time(d), tzinfo=ET))
             if end > start:
                 units += SESSION_SHARE * (end - start).total_seconds() / (6.5 * 3600)
         nd = d + timedelta(days=1)

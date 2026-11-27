@@ -1035,8 +1035,15 @@ def prev_trading_day(d):
 def cmd_calendar(a):
     d = date.fromisoformat(a.date) if a.date else datetime.now(px.ET).date()
     ok, why = trading_day(d)
-    print(json.dumps({"date": d.isoformat(), "trading_day": ok, "reason": why,
-                      "prev_trading_day": prev_trading_day(d).isoformat()}))
+    out = {"date": d.isoformat(), "trading_day": ok, "reason": why,
+           "prev_trading_day": prev_trading_day(d).isoformat()}
+    if ok:
+        early = px.is_early_close(d)
+        out.update(early_close=early, close=px.close_time(d).strftime("%H:%M"),
+                   run_afternoon=not early)
+        if early:
+            out["reason"] = "early close (1:00 PM ET): skip the afternoon run"
+    print(json.dumps(out))
     sys.exit(0 if ok else 10)
 
 

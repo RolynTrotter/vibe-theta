@@ -154,7 +154,13 @@ file is missing, `plan` falls back to the field and says so in `hv_source`.
 8. Approval pipeline (below), `health --status ok`, then send the outbox, then notify only if
     `notify.enabled` is true (see Notifications).
 
-## Afternoon run, ~3:01 PM ET: overnight put + AAPL decumulation
+## Afternoon run, ~3:01 PM ET
+
+On an early-close day (`calendar` prints `run_afternoon: false`; the market shuts at
+1:00 PM ET) there is no afternoon run: it would price off dead, post-close quotes. Stop
+quietly with no writes. The close run still runs; the engine reads the 1:00 PM bar as
+the settlement close.
+: overnight put + AAPL decumulation
 
 Same as the morning run with `leg: "1dte_put"`, expiry = the next SPXW expiration after
 today, `min_strike` = SPX × 0.85, `max_strike` = SPX × 0.97, sampling every 50 points
