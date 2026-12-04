@@ -108,9 +108,5 @@
     "stage_ibkr": "off",
     "note": "Read from the repo config at run time. off = no IBKR instruction (no IBKR emails); test = stage a harmless 1-lot BUY at $0.05 and delete it at the close; live = stage the real order (live mode only)"
   },
-  "mode": "paper",
-  "notify": {
-    "enabled": false,
-    "note": "false = silent paper tracking: no PushNotification or SendUserMessage from any run; results live on the dashboard"
-  }
+  "mode": "paper"
 }

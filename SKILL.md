@@ -24,7 +24,7 @@ same decumulation rules and sweep cash to the sleeve, then SPY.
 
 The engine (`scripts/theta.py`) only does arithmetic on JSON files. You do the data
 gathering (IBKR connector), the dashboard writes
-(ArtifactData) and the notifications.
+(ArtifactData). Runs send no notifications or messages; the dashboard is the record.
 
 **Never place or submit a live order.** The built-in IBKR connector can only create
 order *instructions* that a person submits in the IBKR app; that tap is the approval.
@@ -74,7 +74,7 @@ Option quotes are ~15 min delayed; paper fills are at the delayed bid.
 ## Before anything else
 
 1. **Trading day?** `python3 scripts/theta.py calendar`. Exit 10 means a weekend or NYSE
-   holiday: stop quietly, no writes, no notification. Decide this only from the
+   holiday: stop quietly, no writes. Decide this only from the
    calendar command, never from IBKR: a missing or broken broker connection looks
    exactly like a closed market, and that mistake once hid three days of failed runs.
 2. **IBKR reachable?** Interactive Brokers tools must be loaded from one of the two
@@ -90,19 +90,15 @@ Option quotes are ~15 min delayed; paper fills are at the delayed bid.
 
 Anything that stops a run on a trading day before its outbox is sent (IBKR missing or
 erroring, a script error you cannot fix, a database write that keeps failing) is a
-failure, and failures are never silent, whatever `notify.enabled` says:
+failure, and it must be recorded on the dashboard:
 
 1. `python3 scripts/theta.py health --run <morning|afternoon|close> --status failed --reason "<one plain sentence>"`
    and send its outbox (the health docs plus a tape event) in one `ArtifactData batch`.
    Send only those docs; never send a half-finished run's state.
-2. `PushNotification`, under 200 characters, even in quiet mode, for example:
-   `Theta desk: close run failed, IBKR connector needs reconnecting in claude.ai settings. Nothing settled today.`
-   Send at most one per run.
-3. End the session with a short message saying what failed.
+2. End the session with a short message saying what failed.
 
 The dashboard shows a red banner from `health/current`, and another one if the last
-close mark is more than a trading day old, so a missed run is visible even if the
-notification is missed.
+close mark is more than a trading day old, so a missed run is visible there.
 
 ## Every successful run
 
@@ -151,8 +147,7 @@ file is missing, `plan` falls back to the field and says so in `hv_source`.
 6. `python3 scripts/theta.py decide --plan plan.json --state-version V`
    (hard rules only; A is frozen and takes no new options).
 7. `python3 scripts/theta.py fill --plan plan.json --state-version V` (paper fills; only B opens a position).
-8. Approval pipeline (below), `health --status ok`, then send the outbox, then notify only if
-    `notify.enabled` is true (see Notifications).
+8. Approval pipeline (below), `health --status ok`, then send the outbox.
 
 ## Afternoon run, ~3:01 PM ET
 
@@ -170,7 +165,7 @@ instead of 25 (refine fills in around the pick). After `fill`:
 
 Decumulation is identical in both portfolios and is not gated: a tranche on AAPL
 down-days or below basis, a bigger tranche on crash days or after a stop-out, and a
-pace backstop. Sales show on the dashboard tape (and in the notification when notify is on).
+pace backstop. Sales show on the dashboard tape.
 
 ## Close run, ~4:20 PM ET: stops, settlement, sweep, mark
 
@@ -202,13 +197,12 @@ pace backstop. Sales show on the dashboard tape (and in the notification when no
    `get_order_instructions` and `delete_order_instruction` every test instruction this
    skill staged (a 1-lot BUY at $0.05 on an SPXW put), from today or earlier. Never
    delete anything else. Report what was deleted.
-6. `health --run close --status ok`, then send the outbox. Notify only if `notify.enabled` is true and something happened: a
-   stop, an in-the-money settlement, a forced sale, or a decumulation sale.
+6. `health --run close --status ok`, then send the outbox.
 
 ## Approval pipeline
 
-The click-through exists only when the plan passes the hard rules. A rejected day still
-gets a notification, but with no links, so acting on it takes deliberate effort.
+The click-through exists only when the plan passes the hard rules. A rejected day gets
+no links, so acting on it takes deliberate effort.
 
 When the plan passes:
 1. Staging (`approvals.stage_ibkr` in the repo config; currently `off`, so no IBKR
@@ -233,20 +227,8 @@ When it does not pass: `python3 scripts/theta.py link --plan plan.json` (records
 
 ## Notifications
 
-Check `notify.enabled` in `config.default.json` (overridden by `config.local.json`).
-It is currently **false**: the experiment runs silently. Do not call
-`PushNotification` or `SendUserMessage` on any run, including reject days, stops,
-settlements and Apple sales; everything is on the dashboard. The one exception is a
-failed run: it always records health and sends one `PushNotification`
-(see When a run fails).
-
-When `notify.enabled` is true:
-1. `PushNotification` (under 200 characters), for example:
-   `Theta 0DTE: B sold 7450P @0.10 (4.0% OTM). Approve in session.` or
-   `Theta 0DTE: hard rule failed (premium too thin), no trade.`
-2. Then a `SendUserMessage` with the same facts plus, **only when the plan passed**, the
-   dashboard link and the IBKR instruction link. On reject days include the reason and
-   no links.
+There are none. No run sends notifications or user messages, whatever happens
+(reject days, stops, settlements, Apple sales, failed runs). Everything is on the dashboard.
 
 ## Init (once)
 

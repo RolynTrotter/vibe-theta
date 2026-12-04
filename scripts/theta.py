@@ -558,7 +558,7 @@ def cmd_decide(a):
     nxt = (f"plan passed: stage_ibkr={want}. Run `stage --mode {want}`, create the IBKR instruction, "
            "then `link --instruction-id ... --ibkr-url ...`") if passed and want != "off" else \
           ("plan passed: run `link --dashboard ...` (no IBKR staging)" if passed else
-           "plan did not pass: run `link` with no links; notification without click-through")
+           "plan did not pass: run `link` with no links (no click-through)")
     print(json.dumps({"decisions": plan["decisions"], "approval_next": nxt}, indent=1))
 
 
